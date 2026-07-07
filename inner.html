@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expiring Ink</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #111; color: #eee; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .card { background: #222; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #333; transition: opacity 1s ease; }
+        .timer { color: #ff4c4c; font-family: monospace; font-size: 1.2em; font-weight: bold; }
+        .form-input { width: 100%; padding: 10px; margin: 10px 0; background: #333; border: 1px solid #555; color: white; border-radius: 4px; box-sizing: border-box;}
+        button { background: #ff4c4c; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;}
+        button:hover { background: #ff7777; }
+        select.form-input { cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h1>🕯️ Expiring Ink</h1>
+    <p>Write your thoughts. Once the timer hits zero, they vanish forever.</p>
+
+    <!-- Creation Form -->
+    <div class="card">
+        <h3>Drop Ink</h3>
+        <input type="text" id="title" class="form-input" placeholder="Title">
+        <textarea id="content" class="form-input" rows="5" placeholder="Write something temporary..."></textarea>
+        <select id="lifespan" class="form-input">
+            <option value="0.016">1 Minute (For testing)</option>
+            <option value="1">1 Hour</option>
+            <option value="24">24 Hours</option>
+            <option value="168">7 Days</option>
+        </select>
+        <button onclick="createPost()">Publish Ephemera</button>
+    </div>
+
+    <!-- Feed Container -->
+    <div id="feed"></div>
+
+    <script>
+        // Fetch and render posts
+        async function loadPosts() {
+            const res = await fetch('/api/posts');
+            const posts = await res.json();
+            const feed = document.getElementById('feed');
+            
+            feed.innerHTML = '';
+            
+            posts.forEach(post => {
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.id = `post-${post.id}`;
+                
+                div.innerHTML = `
+                    <h2>${post.title}</h2>
+                    <p>${post.content}</p>
+                    <div class="timer">Expires in: ${formatTime(post.timeLeft)}</div>
+                `;
+                feed.appendChild(div);
+            });
+        }
+
+        // Create new post
+        async function createPost() {
+            const title = document.getElementById('title').value;
+            const content = document.getElementById('content').value;
+            const lifespan = document.getElementById('lifespan').value;
+
+            await fetch('/api/posts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, content, lifespanHours: parseFloat(lifespan) })
+            });
+
+            // Clear form and reload
+            document.getElementById('title').value = '';
+            document.getElementById('content').value = '';
+            loadPosts();
+        }
+
+        // Convert milliseconds to HH:MM:SS
+        function formatTime(ms) {
+            if (ms <= 0) return "Vanished";
+            const seconds = Math.floor((ms / 1000) % 60);
+            const minutes = Math.floor((ms / (1000 * 60)) % 60);
+            const hours = Math.floor(ms / (1000 * 60 * 60));
+            return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        // Run loadPosts immediately, then refresh every second to update timers
+        loadPosts();
+        setInterval(loadPosts, 1000);
+    </script>
+</body>
+</html>
